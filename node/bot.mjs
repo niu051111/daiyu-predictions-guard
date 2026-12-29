@@ -1,7 +1,8 @@
 // Daiyu Predictions Guard — low-variance favorite buyer for predicted.gg prediction markets.
 // MPPM(gamma=10) punishes variance hard, so this bot only buys strong favorites
-// (mid price 0.78–0.92, tight Polymarket book, ending after the race), sized at
-// 4% of equity each across up to 8 contracts. It exits a contract whose price
+// (mid price 0.55–0.92, tight Polymarket book, ending after the race), sized at
+// 4% of equity each across up to 8 contracts (32% max deployed, rest in cash).
+// It exits a contract whose price
 // falls 12% below its entry mark (thesis broken) or reaches 0.97 (harvest).
 // Every order is tagged mf1.<commit8>.<n>. Paper trading only, no real money.
 import { createHash } from 'node:crypto';
@@ -12,9 +13,9 @@ const COMMIT8 = (process.env.RACE_COMMIT8 || '').toLowerCase();
 const POLL_SEC = Math.max(60, Number(process.env.POLL_INTERVAL_SEC) || 900);
 const MAX_FRAC = 0.04;
 const MAX_POSITIONS = 8;
-const MIN_PRICE = 0.78;
+const MIN_PRICE = 0.55;
 const MAX_PRICE = 0.92;
-const MAX_SPREAD = 0.04;
+const MAX_SPREAD = 0.08;
 const STOP_DROP = 0.12;
 const HARVEST = 0.97;
 const DAY_MS = 86400000;
@@ -63,8 +64,9 @@ async function candidates() {
     cursor = page.has_more ? page.next_cursor : '';
   } while (cursor);
   const found = [];
-  for (let offset = 0; offset < 500; offset += 100) {
-    const markets = await pub(`https://gamma-api.polymarket.com/markets?active=true&closed=false&order=volume24hr&ascending=false&limit=100&offset=${offset}`);
+  const pages = await Promise.all([0, 100, 200, 300, 400].map((offset) =>
+    pub(`https://gamma-api.polymarket.com/markets?active=true&closed=false&order=volume24hr&ascending=false&limit=100&offset=${offset}`)));
+  for (const markets of pages) {
     for (const m of markets) {
       const tokens = list(m.version === 'v2' ? m.positionIds : m.clobTokenIds);
       if (!m.slug || tokens.length !== 2) continue;
@@ -73,7 +75,6 @@ async function candidates() {
         found.push({ symbol, token: tokens[0], volume: Number(m.volume24hr) || 0 });
       }
     }
-    if (markets.length < 100) break;
   }
   return found.sort((a, b) => b.volume - a.volume).slice(0, 60);
 }
@@ -137,7 +138,7 @@ async function cycle() {
       positions.set(pick.symbol, { qty: notional / pick.book.mid });
     } catch (e) { console.error(`buy ${pick.symbol} refused: ${e.message}`); }
   }
-  console.log(`[${new Date().toISOString()}] equity=${equity.toFixed(2)} positions=${positions.size}`);
+  console.log(`[${new Date().toISOString()}] equity=${equity.toFixed(2)} positions=${positions.size} candidates=${priced.length} picks=${picks.length}`);
 }
 
 console.log(`Daiyu Predictions Guard starting commit8=${COMMIT8} poll=${POLL_SEC}s`);
