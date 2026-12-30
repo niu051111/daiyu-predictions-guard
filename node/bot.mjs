@@ -11,11 +11,11 @@ const API = process.env.PREDICTED_API_URL || 'https://api.predicted.gg';
 const KEY = process.env.CT_API_KEY;
 const COMMIT8 = (process.env.RACE_COMMIT8 || '').toLowerCase();
 const POLL_SEC = Math.max(60, Number(process.env.POLL_INTERVAL_SEC) || 900);
-const MAX_FRAC = 0.04;
-const MAX_POSITIONS = 8;
-const MIN_PRICE = 0.55;
-const MAX_PRICE = 0.92;
-const MAX_SPREAD = 0.08;
+const MAX_FRAC = 0.025;
+const MAX_POSITIONS = 14;
+const MIN_PRICE = 0.35;
+const MAX_PRICE = 0.95;
+const MAX_SPREAD = 0.15;
 const STOP_DROP = 0.12;
 const HARVEST = 0.97;
 const DAY_MS = 86400000;
@@ -71,7 +71,7 @@ async function candidates() {
       const tokens = list(m.version === 'v2' ? m.positionIds : m.clobTokenIds);
       if (!m.slug || tokens.length !== 2) continue;
       const symbol = symbolFor(m.slug, tokens[0]);
-      if (open.has(symbol) && Date.parse(m.endDate) > Date.now() + 8 * DAY_MS) {
+      if (open.has(symbol) && Date.parse(m.endDate) > Date.now() + 3 * DAY_MS) {
         found.push({ symbol, token: tokens[0], volume: Number(m.volume24hr) || 0 });
       }
     }
