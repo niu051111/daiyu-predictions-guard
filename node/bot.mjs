@@ -14,7 +14,7 @@ const POLL_SEC = Math.max(60, Number(process.env.POLL_INTERVAL_SEC) || 900);
 const MAX_FRAC = 0.025;
 const MAX_POSITIONS = 14;
 const MIN_PRICE = 0.35;
-const MAX_PRICE = 0.95;
+const MAX_PRICE = 0.97;
 const MAX_SPREAD = 0.15;
 const STOP_DROP = 0.12;
 const HARVEST = 0.97;
@@ -64,19 +64,19 @@ async function candidates() {
     cursor = page.has_more ? page.next_cursor : '';
   } while (cursor);
   const found = [];
-  const pages = await Promise.all([0, 100, 200, 300, 400].map((offset) =>
+  const pages = await Promise.all([0, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((offset) =>
     pub(`https://gamma-api.polymarket.com/markets?active=true&closed=false&order=volume24hr&ascending=false&limit=100&offset=${offset}`)));
   for (const markets of pages) {
     for (const m of markets) {
       const tokens = list(m.version === 'v2' ? m.positionIds : m.clobTokenIds);
       if (!m.slug || tokens.length !== 2) continue;
       const symbol = symbolFor(m.slug, tokens[0]);
-      if (open.has(symbol) && Date.parse(m.endDate) > Date.now() + 3 * DAY_MS) {
+      if (open.has(symbol) && Date.parse(m.endDate) > Date.now() + 1 * DAY_MS) {
         found.push({ symbol, token: tokens[0], volume: Number(m.volume24hr) || 0 });
       }
     }
   }
-  return found.sort((a, b) => b.volume - a.volume).slice(0, 60);
+  return found.sort((a, b) => b.volume - a.volume).slice(0, 120);
 }
 
 async function books(tokens) {
